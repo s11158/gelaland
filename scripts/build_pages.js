@@ -9,7 +9,9 @@ const PHONE = '+79857643380', PHONE_TXT = '+7 985 764-33-80';
 const WA = 'https://wa.me/79857643380?text=' + encodeURIComponent('Добрый день, пишу с сайта GelaLand, хочу узнать о бронировании');
 const YM = 113012269;
 
-const SITE_DATA = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/content.json'), 'utf8')).site;
+const CONTENT = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/content.json'), 'utf8'));
+const SITE_DATA = CONTENT.site;
+const REVIEWS = CONTENT.reviews || [];
 const PROMO = SITE_DATA.promo && SITE_DATA.promo.active ? SITE_DATA.promo : null;
 // PROMO_STRIP: hidden by the inline script once the promo end date has passed, so a stale build never shows an expired offer
 const promoStrip = () => PROMO ? `<div class="promo-strip" data-until="${PROMO.until}"><div class="wrap"><b>${PROMO.badge}</b> <span>${PROMO.text}</span> <a href="https://wa.me/79857643380?text=${encodeURIComponent(PROMO.waMessage)}" target="_blank" rel="noopener">Забронировать</a></div></div><script>(function(){var e=document.currentScript.previousElementSibling;if(Date.now()>new Date(e.dataset.until+'T23:59:59+03:00').getTime())e.remove();})();</script>` : '';
@@ -42,6 +44,8 @@ main p{margin:0 0 14px;max-width:70ch;color:var(--ink-2);font-size:1.05rem}
 .pics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}.pics img{border-radius:12px;aspect-ratio:4/3;object-fit:cover;width:100%}
 @media(max-width:600px){.pics{grid-template-columns:1fr}}
 .faq details{border-top:1px solid var(--line);padding:16px 0}.faq summary{cursor:pointer;font-weight:600;font-size:1.05rem}.faq details p{margin-top:10px}
+.quotes blockquote{margin:0 0 16px;padding:20px 22px;background:#fff;border-radius:14px;border-left:3px solid var(--honey);max-width:76ch}.quotes blockquote p{margin:0 0 8px;color:var(--ink)}.quotes cite{font-style:normal;font-size:.85rem;color:var(--ink-2)}.quotes .src{font-size:.9rem}
+.related ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.related li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}.related a{font-weight:600;display:block;margin-bottom:6px}.related span{font-size:.92rem;color:var(--ink-2);line-height:1.5;display:block}
 .book{background:var(--paper);border-radius:var(--r);padding:30px;margin:44px 0;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
 .book h2{font-size:clamp(1.6rem,3vw,2.2rem);margin:0}
 .more{padding:10px 0 50px}.more h2{font-size:1.6rem;margin-bottom:14px}.more ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}
@@ -72,6 +76,11 @@ function page(p) {
       aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', bestRating: '5', reviewCount: '166' } }
   ];
   const sections = p.sections.map(s => `<section><div class="wrap"><h2>${esc(s.h2)}</h2>${s.p.map(t => `<p>${esc(t)}</p>`).join('')}${s.photos ? `<div class="pics">${s.photos.map(([f, alt]) => `<img src="/img/${f}" alt="${esc(alt)}" loading="lazy" width="640" height="480">`).join('')}</div>` : ''}</div></section>`).join('\n');
+  // REVIEWS: real guest reviews picked by author from data/content.json; hidden and below-4 reviews never render
+  const revs = (p.reviews || []).map(a => REVIEWS.find(r => r.author === a)).filter(r => r && !r.hidden && r.stars >= 4);
+  const reviews = revs.length ? `<section class="quotes"><div class="wrap"><h2>Что пишут гости</h2>${revs.map(r => `<blockquote><p>${esc(r.text)}</p><cite>${esc(r.author)}, ${esc(r.date)}, ${esc(r.source)}</cite></blockquote>`).join('')}<p class="src">Отзывы перенесены дословно. Все отзывы гостей: <a href="https://yandex.ru/maps/org/gelaland/76023575337/reviews/" target="_blank" rel="noopener">Яндекс Карты</a>.</p></div></section>` : '';
+  const rel = (p.related || []).map(sl => pages.find(o => o.slug === sl)).filter(Boolean);
+  const related = rel.length ? `<section class="related"><div class="wrap"><h2>Читайте также</h2><ul>${rel.map(o => `<li><a href="/${o.slug}/">${esc(o.h1)}</a><span>${esc(o.lead)}</span></li>`).join('')}</ul></div></section>` : '';
   const faq = `<section class="faq"><div class="wrap"><h2>Частые вопросы</h2>${p.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>`;
   return `<!DOCTYPE html>
 <html lang="ru">
@@ -104,6 +113,8 @@ ${promoStrip()}
 </div></div>
 <main>
 ${sections}
+${reviews}
+${related}
 ${faq}
 <div class="wrap"><div class="book"><h2>Узнать свободные даты</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn btn-honey" href="${WA}" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-line" href="tel:${PHONE}">${PHONE_TXT}</a></div></div></div>
 <div class="wrap more"><h2>Ещё о GelaLand</h2><ul><li><a href="/">Главная: дома, фото, отзывы</a></li>${others.map(o => `<li><a href="/${o.slug}/">${esc(o.menu)}</a></li>`).join('')}<li><a href="/#rules">Памятка гостя</a></li></ul></div>
